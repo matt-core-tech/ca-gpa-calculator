@@ -1,0 +1,25 @@
+# Compiled binaries and object files
+*.exe
+*.o
+*.obj
+*.pdb
+*.ilk
+*.out
+
+# Test run artifacts
+output_*.txt
+win_*.txt
+
+# Python cache
+__pycache__/
+*.py[cod]
+
+# IDE and editor settings
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# OS files
+.DS_Store
+Thumbs.db
