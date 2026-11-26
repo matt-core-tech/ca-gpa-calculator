@@ -1,0 +1,99 @@
+name: Build and Test
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+
+jobs:
+  build-and-test:
+    name: Build & Verify C++ Executable (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      # --- Linux Build & Test (GCC) ---
+      - name: Compile on Linux (GCC)
+        if: runner.os == 'Linux'
+        run: |
+          g++ -std=c++11 -O2 -Wall -Wextra main.cpp -o ca_calculator
+
+      - name: Test 1 - Mid-Semester Track & GPA 4.33 Verification (Linux)
+        if: runner.os == 'Linux'
+        run: |
+          printf "John Doe\nSTU101\nComputer Science\n1\nData Structures\n1\n90\n90\n90\n90\n90\n" | ./ca_calculator > output_midsem.txt
+          cat output_midsem.txt
+          grep -q "Continuous Assessment (CA): 45.00/50" output_midsem.txt
+          grep -q "Final Score: 90.00/100" output_midsem.txt
+          grep -q "Overall GPA for all courses: 4.33/4.33" output_midsem.txt
+          grep -q "Excellent! You have achieved the highest GPA." output_midsem.txt
+
+      - name: Test 2 - Non-Mid-Semester Track Verification (Linux)
+        if: runner.os == 'Linux'
+        run: |
+          printf "Jane Doe\nSTU102\nInformation Technology\n1\nWeb Development\n0\n90\n90\n90\n90\n90\n" | ./ca_calculator > output_non_midsem.txt
+          cat output_non_midsem.txt
+          grep -q "Continuous Assessment (CA): 31.50/35" output_non_midsem.txt
+          grep -q "Final Score: 90.00/100" output_non_midsem.txt
+          grep -q "Overall GPA for all courses: 4.33/4.33" output_non_midsem.txt
+
+      - name: Test 3 - Graceful EOF Handling (Linux)
+        if: runner.os == 'Linux'
+        run: |
+          ./ca_calculator < /dev/null > output_eof.txt
+          cat output_eof.txt
+          grep -q "Input stream closed. Exiting." output_eof.txt
+
+      - name: Test 4 - Invalid Course Count & Score Recovery (Linux)
+        if: runner.os == 'Linux'
+        run: |
+          # Feed negative course count (-1), zero (0), then valid (1); invalid score (150), then valid (80)
+          printf "Alice\nSTU103\nEngineering\n-1\n0\n1\nCalculus\n1\n150\n80\n80\n80\n80\n80\n" | ./ca_calculator > output_invalid.txt || true
+          cat output_invalid.txt
+          grep -q "Value must be at least 1." output_invalid.txt
+          grep -q "Invalid score! Please enter a value between 0 and 100." output_invalid.txt
+
+      # --- Windows Build & Test (MSVC) ---
+      - name: Set up MSVC Developer Environment
+        if: runner.os == 'Windows'
+        uses: ilammy/msvc-dev-cmd@v1
+
+      - name: Compile on Windows (MSVC)
+        if: runner.os == 'Windows'
+        shell: cmd
+        run: |
+          cl /EHsc /std:c++14 /W4 main.cpp /Fe:ca_calculator.exe
+
+      - name: Test Execution on Windows (MSVC)
+        if: runner.os == 'Windows'
+        shell: cmd
+        run: |
+          (
+            echo John Doe
+            echo STU101
+            echo Computer Science
+            echo 1
+            echo Data Structures
+            echo 1
+            echo 90
+            echo 90
+            echo 90
+            echo 90
+            echo 90
+          ) > win_input.txt
+          ca_calculator.exe < win_input.txt > win_out.txt
+          type win_out.txt
+          findstr /C:"Continuous Assessment (CA): 45.00/50" win_out.txt
+          findstr /C:"Final Score: 90.00/100" win_out.txt
+          findstr /C:"Overall GPA for all courses: 4.33/4.33" win_out.txt
+
+      # --- Python Specification Test Suite ---
+      - name: Run Specification Unit Tests
+        run: |
+          python -m unittest discover -s tests -v
